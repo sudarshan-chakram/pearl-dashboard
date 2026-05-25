@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pearl (PRL) Economic Model</title>
+<style>
+  :root{--bg:#0b0f19;--card:#121827;--text:#e2e8f0;--muted:#94a3b8;--accent:#f59e0b;--accent2:#10b981;--danger:#ef4444;--border:#1e293b;}
+  *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  body{background:var(--bg);color:var(--text);line-height:1.5;padding:1rem;max-width:1200px;margin:0 auto;}
+  h1{font-size:1.5rem;margin-bottom:.25rem;}h2{font-size:1.1rem;color:var(--muted);margin-bottom:1rem;}
+  .subtitle{color:var(--muted);font-size:.85rem;margin-bottom:1.5rem;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1rem;margin-bottom:1.5rem;}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1rem;}
+  .card h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:.5rem;}
+  .metric{font-size:1.6rem;font-weight:700;}
+  .metric.good{color:var(--accent2);}.metric.bad{color:var(--danger);}
+  .metric.neutral{color:var(--accent);}
+  .small{color:var(--muted);font-size:.75rem;margin-top:.25rem;}
+  label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:.25rem;margin-top:1rem;}
+  .input-row{display:flex;align-items:center;gap:.5rem;}
+  input[type=range]{flex:1;}
+  input[type=number]{background:#1e293b;border:1px solid var(--border);color:var(--text);padding:.4rem .6rem;border-radius:6px;width:90px;font-size:.85rem;}
+  .value-display{min-width:50px;text-align:right;font-variant-numeric:tabular-nums;font-size:.9rem;}
+  .section-title{font-size:1.1rem;font-weight:600;margin:2rem 0 1rem;border-bottom:1px solid var(--border);padding-bottom:.5rem;}
+  canvas{width:100%!important;height:300px!important;background:var(--card);border-radius:12px;border:1px solid var(--border);}
+  .formula{background:#1e293b;border-left:3px solid var(--accent);padding:.75rem .75rem;margin-top:1rem;font-size:.78rem;color:var(--muted);border-radius:0 8px 8px 0;overflow-wrap:break-word;}
+  .insight{background:#1e293b;border-left:3px solid var(--accent2);padding:.75rem;font-size:.8rem;border-radius:0 8px 8px 0;margin-top:1rem;}
+  .insight.danger{border-left-color:var(--danger);}
+  .foot{color:var(--muted);font-size:.7rem;text-align:center;margin-top:2rem;padding-bottom:2rem;}
+  .two-col{grid-template-columns:1fr 1fr;}
+  @media(max-width:800px){.two-col{grid-template-columns:1fr;}}
+  .red-text{color:var(--danger);}.green-text{color:var(--accent2);}
+</style>
+</head>
+<body>
+<h1>Pearl (PRL) Economic Model</h1>
+<p class="subtitle">Near-to-mid term sensitivity suite | Adjust inputs live</p>
+
+<div class="grid" id="metrics">
+  <div class="card"><h3>PRL Earned / Day</h3><div class="metric" id="m-prl">-</div><div class="small">at current network share</div></div>
+  <div class="card"><h3>Revenue / Day</h3><div class="metric" id="m-rev">-</div></div>
+  <div class="card"><h3>Cost / Day</h3><div class="metric" id="m-cost">-</div></div>
+  <div class="card"><h3>Profit / Day</h3><div class="metric" id="m-profit">-</div></div>
+  <div class="card"><h3>Margin</h3><div class="metric" id="m-margin">-</div></div>
+  <div class="card"><h3>Cost per PRL</h3><div class="metric" id="m-cpp">-</div><div class="small">vs market $<span id="m-price-comp">0.44</span></div></div>
+</div>
+
+<div class="section-title">Mine Inputs</div>
+<div class="grid two-col">
+  <div class="card">
+    <label>PRL Price ($)</label>
+    <div class="input-row"><input type="range" id="prl-price" min="0.05" max="5.00" step="0.01" value="0.44"><input type="number" id="prl-price-v" value="0.44"><span class="value-display" id="prl-price-d"></span></div>
+    <label>GPU Rental ($/hr)</label>
+    <div class="input-row"><input type="range" id="rental" min="0.50" max="10.00" step="0.05" value="2.69"><input type="number" id="rental-v" value="2.69"></div>
+    <label>GPU Count</label>
+    <div class="input-row"><input type="range" id="gpu-count" min="1" max="2048" step="1" value="1"><input type="number" id="gpu-count-v" value="1"></div>
+    <label>GPU Hashrate (TH/s)</label>
+    <div class="input-row"><input type="range" id="gpu-hr" min="50" max="2000" step="10" value="440"><input type="number" id="gpu-hr-v" value="440"></div>
+    <label>Network Hashrate (EH/s)</label>
+    <div class="input-row"><input type="range" id="net-hr" min="1" max="100" step="0.5" value="13.58"><input type="number" id="net-hr-v" value="13.58"></div>
+  </div>
+  <div class="card">
+    <label>Pool Fee (%)</label>
+    <div class="input-row"><input type="range" id="pool-fee" min="0" max="10" step="0.1" value="0"><input type="number" id="pool-fee-v" value="0"></div>
+    <label>Stale Rate (%)</label>
+    <div class="input-row"><input type="range" id="stale" min="0" max="20" step="0.5" value="1"><input type="number" id="stale-v" value="1"></div>
+    <label>Uptime (%)</label>
+    <div class="input-row"><input type="range" id="uptime" min="50" max="100" step="1" value="99"><input type="number" id="uptime-v" value="99"></div>
+    <label>Block Time (s)</label>
+    <div class="input-row"><input type="range" id="block-time" min="60" max="300" step="1" value="121"><input type="number" id="block-time-v" value="121"></div>
+    <label>Block Height</label>
+    <div class="input-row"><input type="range" id="height" min="0" max="650000" step="1000" value="60229"><input type="number" id="height-v" value="60229"></div>
+  </div>
+</div>
+
+<div class="section-title">Network Snapshot</div>
+<div class="grid">
+  <div class="card"><h3>Daily Emission</h3><div class="metric" id="m-emit">-</div><div class="small">new PRL/day</div></div>
+  <div class="card"><h3>Block Reward</h3><div class="metric" id="m-reward">-</div><div class="small">PRL per block</div></div>
+  <div class="card"><h3>Network GPUs Implied</h3><div class="metric" id="m-gpus">-</div><div class="small">at stated hashrate/GPU</div></div>
+  <div class="card"><h3>Security Budget / Year</h3><div class="metric" id="m-sec">-</div></div>
+</div>
+
+<div class="formula">
+<b>Emission:</b> blockReward = S·H / ((t+H)(t+H−1)) | S=2.1B, H=650,226<br>
+<b>Mine share:</b> minerShare = gpuHashrate·count / networkHashrate<br>
+<b>Net PRL/day:</b> blockReward · (86400/blockTime) · minerShare · (1−pool) · (1−stale) · uptime<br>
+<b>Cost/PRL:</b> (gpus · rental · 24) / netPRL
+</div>
+
+<div class="insight" id="insight-box">
+Adjust inputs to model different scenarios. GPU hashrate is the critical unknown — the 440 TH/s from pearlnews.xyz is labeled a placeholder.
+</div>
+
+<div class="section-title">Charts</div>
+<div class="grid two-col">
+  <div class="card"><h3>Profit vs PRL Price</h3><canvas id="chart-price"></canvas></div>
+  <div class="card"><h3>Profit vs Network Hashrate</h3><canvas id="chart-hash"></canvas></div>
+  <div class="card"><h3>Profit vs GPU Rental Cost</h3><canvas id="chart-rental"></canvas></div>
+  <div class="card"><h3>Cost per PRL vs Hashrate</h3><canvas id="chart-cpp"></canvas></div>
+</div>
+
+<div class="section-title">Supply Trajectory</div>
+<div class="card"><canvas id="chart-supply"></canvas></div>
+
+<p class="foot">Data from pearlresearch.ai, pearlnews.xyz, pearl-otc.com, lordofpearls.xyz. Built for scenario modeling; verify all assumptions before transacting. Not financial advice.</p>
+
+<script>
+const $ = id => document.getElementById(id);
+const S = 2_100_000_000, H = 650_226;
+
+function blockReward(h) { return (S * H) / ((h + H) * (h + H - 1)); }
+
+function readInputs() {
+  const vals = {};
+  ['prl-price','rental','gpu-count','gpu-hr','net-hr','pool-fee','stale','uptime','block-time','height']
+    .forEach(k => { vals[k.replace(/-/g,'_')] = parseFloat($(k).value) || 0; });
+  return vals;
+}
+
+function compute(vals) {
+  const bpd = 86400 / vals.block_time;
+  const reward = blockReward(vals.height);
+  const dailyEmit = reward * bpd;
+  const minerHR = vals.gpu_count * vals.gpu_hr * 1e12; // TH/s -> H/s
+  const netHR = vals.net_hr * 1e18; // EH/s -> H/s
+  const share = netHR > 0 ? minerHR / netHR : 0;
+  const prlDay = dailyEmit * share * (1 - vals.pool_fee/100) * (1 - vals.stale/100) * (vals.uptime/100);
+  const costDay = vals.gpu_count * vals.rental * 24;
+  const revDay = prlDay * vals.prl_price;
+  const profit = revDay - costDay;
+  const cpp = prlDay > 0 ? costDay / prlDay : Infinity;
+  const margin = revDay > 0 ? profit / revDay * 100 : -100;
+  const gpus = netHR > 0 && vals.gpu_hr > 0 ? Math.round(netHR / (vals.gpu_hr * 1e12)) : 0;
+  const secBud = gpus * vals.rental * 24 * 365;
+  return { reward, dailyEmit, prlDay, costDay, revDay, profit, cpp, margin, share, gpus, secBud };
+}
+
+function fmtNum(n,dec=1){ if(!isFinite(n)||isNaN(n)) return '—'; if(Math.abs(n)>=1e9) return (n/1e9).toFixed(dec)+'B'; if(Math.abs(n)>=1e6) return (n/1e6).toFixed(dec)+'M'; if(Math.abs(n)>=1e3) return (n/1e3).toFixed(dec)+'K'; return n.toFixed(dec); }
+function fmtCur(n){ if(!isFinite(n)||isNaN(n)) return '—'; return '$'+n.toLocaleString('en-US',{maximumFractionDigits:2}); }
+
+function update() {
+  const v = readInputs();
+  const c = compute(v);
+  $('m-prl').textContent = fmtNum(c.prlDay);
+  $('m-rev').textContent = fmtCur(c.revDay);
+  $('m-cost').textContent = fmtCur(c.costDay);
+  $('m-profit').textContent = fmtCur(c.profit);
+  $('m-profit').className = 'metric ' + (c.profit >= 0 ? 'good' : 'bad');
+  $('m-margin').textContent = (c.margin > -900 ? c.margin.toFixed(1) : '-∞') + '%';
+  $('m-margin').className = 'metric ' + (c.margin >= 0 ? 'good' : 'bad');
+  $('m-cpp').textContent = isFinite(c.cpp) ? fmtCur(c.cpp) : '—';
+  $('m-cpp').className = 'metric ' + (c.cpp <= v.prl_price ? 'good' : 'bad');
+  $('m-price-comp').textContent = v.prl_price.toFixed(2);
+  $('m-emit').textContent = fmtNum(c.dailyEmit,0);
+  $('m-reward').textContent = fmtNum(c.reward,2);
+  $('m-gpus').textContent = fmtNum(c.gpus,0);
+  $('m-sec').textContent = fmtCur(c.secBud);
+
+  // Insight
+  const box = $('insight-box');
+  if (c.profit < 0) {
+    const breakeven = c.pplDay > 0 ? c.costDay / c.pplDay : 0;
+    box.innerHTML = `<b class="red-text">Unprofitable at current settings.</b> Cost per PRL mined: ${fmtCur(c.cpp)} vs price $${v.prl_price.toFixed(2)}.<br>You'd need PRL at ~$${(c.costDay/c.pplDay).toFixed(2)} or ${Math.ceil((c.costDay/c.prlDay/v.rental/24))} GPUs to break even at current price.`;
+    box.className = 'insight danger';
+  } else {
+    box.innerHTML = `<b class="green-text">Profitable.</b> Mining cost $${c.cpp.toFixed(3)}/PRL vs market $${v.prl_price.toFixed(2)}. Margin ${c.margin.toFixed(1)}%.`;
+    box.className = 'insight';
+  }
+
+  drawCharts(v, c);
+}
+
+// Sync sliders and number inputs
+['prl-price','rental','gpu-count','gpu-hr','net-hr','pool-fee','stale','uptime','block-time','height']
+.forEach(id => {
+  $(id).addEventListener('input', () => { $(id+'-v').value=$(id).value; update(); });
+  $(id+'-v').addEventListener('input', () => { $(id).value=$(id+'-v').value; update(); });
+});
+
+// Charts — simple canvas line renderer (no external libs)
+function drawLineChart(canvasId, xLabel, yData, labels, lineColor='#f59e0b', fillColor='rgba(245,158,11,0.15)') {
+  const cvs = $(canvasId), ctx = cvs.getContext('2d');
+  const rect = cvs.getBoundingClientRect();
+  cvs.width = rect.width; cvs.height = rect.height;
+  const w=rect.width, h=rect.height, pad=40;
+  ctx.clearRect(0,0,w,h);
+  if(yData.length<2) return;
+  const minY = Math.min(...yData) * (Math.min(...yData)<0?1.1:0.8);
+  const maxY = Math.max(...yData) * 1.1;
+  const range = maxY - minY || 1;
+  ctx.strokeStyle='#1e293b';ctx.lineWidth=1;
+  // grid
+  for(let i=0;i<=5;i++){ let y=pad+(h-2*pad)*(1-i/5); ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(w-pad,y);ctx.stroke(); }
+  // line
+  ctx.strokeStyle=lineColor;ctx.lineWidth=2;
+  ctx.beginPath();
+  yData.forEach((v,i)=>{ const x=pad+(w-2*pad)*i/(yData.length-1); const y=pad+(h-2*pad)*(1-(v-minY)/range); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+  ctx.stroke();
+  // fill
+  ctx.fillStyle=fillColor;
+  yData.forEach((v,i)=>{ const x=pad+(w-2*pad)*i/(yData.length-1); const y=pad+(h-2*pad)*(1-(v-minY)/range); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+  ctx.lineTo(w-pad, h-pad); ctx.lineTo(pad, h-pad); ctx.closePath(); ctx.fill();
+  // labels
+  ctx.fillStyle='#94a3b8';ctx.font='11px sans-serif';ctx.textAlign='center';
+  [0,Math.floor(yData.length/2),yData.length-1].forEach(i=>{ ctx.fillText(labels[i], pad+(w-2*pad)*i/(yData.length-1), h-12); });
+  ctx.textAlign='right';
+  [0,2,4].forEach(i=>{ let y=pad+(h-2*pad)*(1-i/5); ctx.fillText(fmtNum(minY+range*i/5,0), pad-6, y+4); });
+  // zero line
+  if(minY<0 && maxY>0){ let y0=pad+(h-2*pad)*(1-(-minY)/range); ctx.strokeStyle='#ef4444';ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pad,y0);ctx.lineTo(w-pad,y0);ctx.stroke();ctx.setLineDash([]); }
+}
+
+function drawCharts(v, base) {
+  // 1. Profit vs Price
+  const prices = Array.from({length:40},(_,i)=>0.1+i*0.1);
+  const profP = prices.map(p => compute({...v, prl_price:p}).profit);
+  drawLineChart('chart-price', 'Price', profP, prices.map(x=>'$'+x.toFixed(1)), '#10b981', 'rgba(16,185,129,0.15)');
+  // 2. Profit vs Network Hashrate
+  const hrs = Array.from({length:30},(_,i)=>5+i*3);
+  const profH = hrs.map(h => compute({...v, net_hr:h}).profit);
+  drawLineChart('chart-hash', 'Net HR (EH/s)', profH, hrs.map(x=>x+' EH'), '#f59e0b', 'rgba(245,158,11,0.15)');
+  // 3. Profit vs Rental
+  const rents = Array.from({length:30},(_,i)=>1+i*0.3);
+  const profR = rents.map(r => compute({...v, rental:r}).profit);
+  drawLineChart('chart-rental', 'Rental $/hr', profR, rents.map(x=>'$'+x.toFixed(1)), '#8b5cf6', 'rgba(139,92,246,0.15)');
+  // 4. Cost per PRL vs GPU hashrate
+  const ghs = Array.from({length:35},(_,i)=>50+i*50);
+  const cppG = ghs.map(g => compute({...v, gpu_hr:g}).cpp);
+  drawLineChart('chart-cpp', 'GPU Hashrate TH/s', cppG, ghs.map(x=>x>=1000?(x/1000).toFixed(0)+'P':x), '#ef4444', 'rgba(239,68,68,0.1)');
+  // 5. Supply trajectory
+  const supplyDays=Array.from({length:180},(_,i)=>i);
+  let h=v.height, s=v.height>0?v.height/60229*178025319:178025319;
+  const supplies=supplyDays.map(d=>{
+    const r=blockReward(h);
+    s+=r*(86400/121);
+    h+=Math.floor(86400/121);
+    return s/1e6;
+  });
+  drawLineChart('chart-supply','Days',supplies,supplyDays.map((_,i)=>i%30===0?i:''),'#0ea5e9','rgba(14,165,233,0.15)');
+}
+
+window.addEventListener('resize', () => { const v=readInputs(); const c=compute(v); drawCharts(v,c); });
+update();
+</script>
+</body>
+</html>
